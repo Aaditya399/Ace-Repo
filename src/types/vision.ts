@@ -4,7 +4,7 @@ export type GlassesExperienceStage = 'desk' | 'putting-on' | 'inside' | 'taking-
 
 export type GlassesMenuTab = 'home' | 'classroom' | 'environments' | 'roadmap' | 'about';
 
-export type EnvironmentId = 'classroom' | 'grassland' | 'mountains';
+export type EnvironmentId = 'space' | 'classroom' | 'grassland' | 'mountains';
 
 export interface VisionMenuItem {
   id: GlassesMenuTab;
@@ -55,3 +55,21 @@ export interface SocialLinkItem {
   handle: string;
   url: string;
 }
+
+export interface BoardSlide {
+  id: string;
+  slideNumber: string;
+  title: string;
+  subtitle: string;
+  bullets: string[];
+}
+
+export interface ClassroomInspection {
+  kind: 'object' | 'peer' | 'desk-prop';
+  id: string;
+  title: string;
+  subtitle: string;
+  detail: string;
+  status: FeatureStatus;
+}
+

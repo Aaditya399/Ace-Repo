@@ -62,6 +62,17 @@ export const GLASSES_MENU_ITEMS: VisionMenuItem[] = [
 
 export const ENVIRONMENT_OPTIONS: EnvironmentOption[] = [
   {
+    id: 'space',
+    name: 'Space',
+    status: 'Working now',
+    description:
+      'An open orbital observatory beneath deep stars and cosmic horizon glow—built as a calm classroom without walls.',
+    skyColorLight: '#e0e7ff',
+    skyColorDark: '#040714',
+    groundColor: '#0f172a',
+    accentHex: '#3b82f6',
+  },
+  {
     id: 'classroom',
     name: 'Classroom',
     status: 'Working now',
@@ -102,30 +113,66 @@ export const DEMO_CLASSMATES: DemoClassmate[] = [
     name: 'Maya (Guide)',
     roleLabel: 'Standing near the front board',
     badge: 'Demo character',
-    topic: 'Explaining how spatial distance changes voice volume',
-    position: [-2.4, 0, -2.6],
+    topic: 'Walk near the front board to test object focus and spatial presence.',
+    position: [-1.9, 0, -3.6],
     shirtColor: '#2563eb',
     baseFrequencyHz: 220,
   },
   {
     id: 'peer-rohan',
     name: 'Rohan (Peer)',
-    roleLabel: 'Seated by the left study desk',
+    roleLabel: 'Standing beside the right study desk',
     badge: 'Demo character',
-    topic: 'Reviewing the shared lesson notes on the board',
-    position: [2.8, 0, -1.2],
+    topic: 'Checking how classroom notes stay anchored when the world changes.',
+    position: [2.4, 0, -1.2],
     shirtColor: '#0f766e',
     baseFrequencyHz: 277.18,
   },
   {
     id: 'peer-sana',
     name: 'Sana (Peer)',
-    roleLabel: 'Standing near the right side',
+    roleLabel: 'Standing in the foreground study circle',
     badge: 'Demo character',
-    topic: 'Testing outdoor environment light around the room',
-    position: [0.4, 0, 2.9],
+    topic: 'Comparing indoor room scale against open Grassland and Mountains.',
+    position: [-2.1, 0, 1.4],
     shirtColor: '#7c3aed',
     baseFrequencyHz: 329.63,
+  },
+];
+
+export const BOARD_SLIDES = [
+  {
+    id: 'welcome',
+    slideNumber: 'Slide 1 / 3',
+    title: 'Welcome to Vision Labs',
+    subtitle: 'First-Person Browser Classroom (Working now)',
+    bullets: [
+      'Walk around with W A S D keys',
+      'Drag anywhere to look · Arrow Left/Right turns',
+      'Click this board, prism, notebook, or peers',
+    ],
+  },
+  {
+    id: 'environments',
+    slideNumber: 'Slide 2 / 3',
+    title: 'A Classroom Without Walls',
+    subtitle: 'Instant Environment Switching (Working now)',
+    bullets: [
+      'Classroom: focused indoor acoustic studio',
+      'Grassland: open meadow with natural sky',
+      'Mountains: alpine ridge horizon around you',
+    ],
+  },
+  {
+    id: 'audio-preview',
+    slideNumber: 'Slide 3 / 3',
+    title: 'Next Up: Spatial Voice Distance',
+    subtitle: 'Local Web Audio Demo (Stage 6)',
+    bullets: [
+      'Walk closer to Maya, Rohan, or Sana',
+      'Real Web Audio starts only after your click',
+      'Live multi-person joining needs a server later',
+    ],
   },
 ];
 

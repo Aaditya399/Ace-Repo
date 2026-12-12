@@ -11,7 +11,7 @@ interface VisionStageCanvasProps {
 
 /**
  * Generates a procedural RoomEnvironment map using PMREMGenerator so metallic
- * hinges and optical glass lenses catch realistic reflections without external HDR files.
+ * hinges, cosmic glass decks, and optical lenses catch crisp reflections.
  */
 const StudioEnvironmentLight: React.FC = () => {
   const { gl, scene } = useThree();
@@ -35,7 +35,7 @@ const StudioEnvironmentLight: React.FC = () => {
 
 /**
  * Single shared WebGL Canvas wrapper for Vision Labs.
- * Guards against context loss and caps DPR on software WebGL for smooth performance.
+ * Caps DPR cleanly ([1, 1.5]) for steady 60fps animations on laptops.
  */
 export const VisionStageCanvas: React.FC<VisionStageCanvasProps> = ({
   isSoftwareGl,
@@ -46,13 +46,13 @@ export const VisionStageCanvas: React.FC<VisionStageCanvasProps> = ({
     <div className="absolute inset-0 w-full h-full">
       <Canvas
         shadows={!isSoftwareGl}
-        dpr={isSoftwareGl ? 1 : [1, 2]}
-        camera={{ fov: 42, near: 0.05, far: 45, position: [0, 0.92, 1.32] }}
+        dpr={isSoftwareGl ? 1 : [1, 1.5]}
+        camera={{ fov: 44, near: 0.04, far: 75, position: [-0.24, 0.44, 1.24] }}
         gl={{
           antialias: !isSoftwareGl,
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.05,
+          toneMappingExposure: 1.12,
         }}
         onCreated={({ gl }) => {
           gl.outputColorSpace = THREE.SRGBColorSpace;
