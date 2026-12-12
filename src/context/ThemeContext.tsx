@@ -15,7 +15,7 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ace-theme') as ThemeMode;
+      const saved = localStorage.getItem('vision-labs-theme') as ThemeMode;
       if (saved && ['light', 'dark', 'system'].includes(saved)) {
         return saved;
       }
@@ -30,12 +30,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
     const applyTheme = () => {
-      let active: ResolvedTheme = 'light';
-      if (theme === 'system') {
-        active = mediaQuery.matches ? 'dark' : 'light';
-      } else {
-        active = theme;
-      }
+      const active: ResolvedTheme =
+        theme === 'system' ? (mediaQuery.matches ? 'dark' : 'light') : theme;
 
       setResolvedTheme(active);
 
@@ -52,7 +48,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     applyTheme();
 
-    const listener = (e: MediaQueryListEvent) => {
+    const listener = () => {
       if (theme === 'system') {
         applyTheme();
       }
@@ -65,13 +61,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const setTheme = (mode: ThemeMode) => {
     setThemeState(mode);
     if (typeof window !== 'undefined') {
-      localStorage.setItem('ace-theme', mode);
+      localStorage.setItem('vision-labs-theme', mode);
     }
   };
 
   const toggleTheme = () => {
-    const next = resolvedTheme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
+    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
   };
 
   return (

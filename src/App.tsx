@@ -1,241 +1,266 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Glasses, SkipForward, ArrowRight } from 'lucide-react';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { useExperienceGuards } from './hooks/useExperienceGuards';
+import { GLASSES_MENU_ITEMS, VISION_LABS_BRAND } from './data/visionLabs';
+import { EnvironmentId, GlassesExperienceStage, GlassesMenuTab } from './types/vision';
+import VisionLogo from './components/VisionLogo';
+import ThemeToggle from './components/ThemeToggle';
+import LoadingScreen from './components/LoadingScreen';
+import PhoneNoticeBanner from './components/PhoneNoticeBanner';
+import PlainFallbackView from './components/PlainFallbackView';
+import StatusLabel from './components/StatusLabel';
+import WebGLErrorBoundary from './components/WebGLErrorBoundary';
+import VisionStageCanvas from './scene/VisionStageCanvas';
+import DeskScene from './scene/DeskScene';
+import GlassesFrameOverlay from './components/GlassesFrameOverlay';
+import GlassesHud from './components/GlassesHud';
+
 /**
- * @license
- * SPDX-License-Identifier: Apache-2.0
+ * Stage 4: Interface Inside the Glasses + Rich 3D Depth World
+ * ------------------------------------------------------------
+ * Combines the calm desk, 3s GSAP putting-on / taking-off transitions,
+ * sculpted glasses edge bezel, spatial 3D depth world behind the lenses,
+ * and floating sharp HTML glass HUD controllable by mouse and keys 1-5.
  */
+function VisionLabsStageFourApp() {
+  const guards = useExperienceGuards();
+  const { resolvedTheme } = useTheme();
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { ThemeProvider } from './context/ThemeContext';
-import { APPS_DATA } from './data/apps';
-import { AppProduct } from './types';
+  const [isLoading, setIsLoading] = useState(true);
+  const [usePlainMode, setUsePlainMode] = useState(false);
+  const [contextLossReason, setContextLossReason] = useState<string | null>(null);
+  const [phoneNoticeDismissed, setPhoneNoticeDismissed] = useState(false);
 
-import Navbar from './components/Navbar';
-import Hero from './components/Hero';
-import FeaturedApps from './components/FeaturedApps';
-import AppDetailModal from './components/AppDetailModal';
-import Philosophy from './components/Philosophy';
-import About from './components/About';
-import Journal from './components/Journal';
-import ContactSection from './components/ContactSection';
-import Footer from './components/Footer';
-import LegalModal from './components/LegalModal';
-import DeveloperProfile from './components/DeveloperProfile';
+  const [stage, setStage] = useState<GlassesExperienceStage>('desk');
+  const [activeTab, setActiveTab] = useState<GlassesMenuTab>('home');
+  const [activeEnvironment, setActiveEnvironment] = useState<EnvironmentId>('classroom');
+  const [blurPx, setBlurPx] = useState(0);
+  const [startupGlow, setStartupGlow] = useState(0);
 
-function AceLabsApp() {
-  const [selectedApp, setSelectedApp] = useState<AppProduct | null>(null);
-  const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
-  const [contactAppInterest, setContactAppInterest] = useState<string>('General Studio Inquiry');
-  const [activeSection, setActiveSection] = useState<string>('developer');
-  const [currentView, setCurrentView] = useState<'developer' | 'home'>('developer');
-  const [isDeveloperIntro, setIsDeveloperIntro] = useState<boolean>(true);
+  const shouldRenderPlain = usePlainMode || !guards.webglAvailable || contextLossReason !== null;
 
-  const pendingScrollTargetRef = useRef<string | null>(null);
+  const handleOpticalEffectsChange = useCallback((blur: number, glow: number) => {
+    setBlurPx(blur);
+    setStartupGlow(glow);
+  }, []);
 
-  // Handle URL Hash navigation and direct app linking (e.g. #developer, #apps, #app-lernex)
+  const handlePutOnComplete = useCallback(() => {
+    setStage('inside');
+  }, []);
+
+  const handleTakeOffComplete = useCallback(() => {
+    setStage('desk');
+  }, []);
+
+  // Keyboard shortcuts 1 to 5 inside the glasses (ignored while typing inside inputs)
   useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash.replace('#', '');
+    if (stage !== 'inside' || shouldRenderPlain) return;
 
-      if (!hash || hash === 'developer') {
-        setIsDeveloperIntro(true);
-        setCurrentView('developer');
-        setActiveSection('developer');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else if (hash.startsWith('app-')) {
-        const appSlug = hash.replace('app-', '');
-        const matched = APPS_DATA.find((a) => a.slug === appSlug || a.id === appSlug);
-        if (matched) {
-          setSelectedApp(matched);
-        }
-      } else if (['apps', 'philosophy', 'about', 'journal', 'contact', 'hero'].includes(hash)) {
-        pendingScrollTargetRef.current = hash === 'hero' ? null : hash;
-        setIsDeveloperIntro(false);
-        setCurrentView('home');
-        setActiveSection(hash === 'hero' ? 'apps' : hash);
-        if (hash !== 'hero') {
-          setTimeout(() => {
-            const element = document.getElementById(hash);
-            if (element) {
-              element.scrollIntoView({ behavior: 'smooth' });
-              pendingScrollTargetRef.current = null;
-            }
-          }, 480);
-        }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const matched = GLASSES_MENU_ITEMS.find((item) => item.keyHint === e.key);
+      if (matched) {
+        setActiveTab(matched.id);
       }
     };
 
-    handleHashChange();
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [stage, shouldRenderPlain]);
 
-  const navigateTo = useCallback((sectionId: string) => {
-    if (sectionId === 'developer') {
-      pendingScrollTargetRef.current = null;
-      setIsDeveloperIntro(true);
-      setCurrentView('developer');
-      setActiveSection('developer');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      window.history.pushState(null, '', '#developer');
-      return;
-    }
+  if (isLoading) {
+    return (
+      <LoadingScreen
+        prefersReducedMotion={guards.prefersReducedMotion}
+        onReady={() => setIsLoading(false)}
+      />
+    );
+  }
 
-    const isSwitchingView = currentView !== 'home';
-    setIsDeveloperIntro(false);
-    setCurrentView('home');
-    setActiveSection(sectionId === 'hero' ? 'apps' : sectionId);
+  if (shouldRenderPlain) {
+    return (
+      <>
+        {guards.isPhoneViewport && !phoneNoticeDismissed && (
+          <PhoneNoticeBanner
+            isPlainView={true}
+            onOpenPlainView={() => setUsePlainMode(true)}
+            onDismiss={() => setPhoneNoticeDismissed(true)}
+          />
+        )}
+        <PlainFallbackView
+          reason={
+            contextLossReason ||
+            (!guards.webglAvailable
+              ? 'WebGL is unavailable on this browser, so we opened the plain version automatically.'
+              : 'You are viewing the Plain HTML fallback version.')
+          }
+          canTry3D={guards.webglAvailable && contextLossReason === null}
+          onTry3D={() => setUsePlainMode(false)}
+        />
+      </>
+    );
+  }
 
-    if (sectionId === 'hero') {
-      pendingScrollTargetRef.current = null;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      window.history.pushState(null, '', '#hero');
-    } else {
-      pendingScrollTargetRef.current = sectionId;
-      window.history.pushState(null, '', `#${sectionId}`);
-      setTimeout(() => {
-        const element = document.getElementById(sectionId);
-        if (element) {
-          element.scrollIntoView({ behavior: 'smooth' });
-          pendingScrollTargetRef.current = null;
-        }
-      }, isSwitchingView ? 480 : 60);
-    }
-  }, [currentView]);
-
-  const handleTransitionFromDeveloperToMain = useCallback(() => {
-    pendingScrollTargetRef.current = null;
-    setIsDeveloperIntro(false);
-    setCurrentView('home');
-    setActiveSection('apps');
-    window.history.pushState(null, '', '#hero');
-  }, []);
-
-  const openAppDetail = (app: AppProduct) => {
-    setSelectedApp(app);
-    window.history.pushState(null, '', `#app-${app.slug}`);
-  };
-
-  const closeAppDetail = () => {
-    setSelectedApp(null);
-    window.history.pushState(null, '', currentView === 'developer' ? '#developer' : '#apps');
-  };
-
-  const handleOpenWaitlist = (appName: string) => {
-    setContactAppInterest(`${appName} Waitlist`);
-    navigateTo('contact');
-  };
+  const isTransitioning = stage === 'putting-on' || stage === 'taking-off';
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas text-primary selection:bg-accent selection:text-white">
-      {/* Sticky Minimal Navbar */}
-      <Navbar onNavigate={navigateTo} activeSection={activeSection} />
-
-      {/* Main Content Area: Developer Portfolio First -> Smooth Transition into Apps & Studio */}
-      <main className={`flex-1 ${currentView === 'developer' && isDeveloperIntro ? 'relative z-50' : ''}`}>
-        <AnimatePresence
-          mode="wait"
-          onExitComplete={() => {
-            if (pendingScrollTargetRef.current) {
-              const target = document.getElementById(pendingScrollTargetRef.current);
-              if (target) {
-                target.scrollIntoView({ behavior: 'smooth' });
-                pendingScrollTargetRef.current = null;
-                return;
-              }
-            }
-            window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-          }}
-        >
-          {currentView === 'developer' ? (
-            <motion.div
-              key="developer-view"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0, y: -24 }}
-              transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <DeveloperProfile
-                onEnterApps={handleTransitionFromDeveloperToMain}
-                onIntroActiveChange={setIsDeveloperIntro}
-                onExploreApp={(slugOrId) => {
-                  const matched = APPS_DATA.find((a) => a.slug === slugOrId || a.id === slugOrId);
-                  if (matched) {
-                    openAppDetail(matched);
-                  } else {
-                    navigateTo('apps');
-                  }
-                }}
-                lernexApp={APPS_DATA.find((a) => a.id === 'lernex')}
-              />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="home-view"
-              initial={{ opacity: 0, y: 32 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            >
-              {/* 1. Hero with Animated Playing Card Deck Fan */}
-              <Hero
-                apps={APPS_DATA}
-                onExploreApps={() => navigateTo('apps')}
-                onOurStory={() => navigateTo('about')}
-                onSelectApp={openAppDetail}
-              />
-
-              {/* 2. Featured Apps (Data-driven showcase with playing card language) */}
-              <FeaturedApps apps={APPS_DATA} onSelectApp={openAppDetail} />
-
-              {/* 3. Philosophy / Why Ace (Top card, velocity, sovereign craft) */}
-              <Philosophy />
-
-              {/* 4. About (Solo Founder story & Ace Foundation roadmap with direct Developer link) */}
-              <About onNavigateToDeveloper={() => navigateTo('developer')} />
-
-              {/* 5. Open Journal & News (Engineering field notes and updates) */}
-              <Journal />
-
-              {/* 6. Contact & Waitlist (Interactive form + email newsletter) */}
-              <ContactSection
-                apps={APPS_DATA}
-                preselectedApp={contactAppInterest}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </main>
-
-      {/* Quiet Footer shown on Main Studio view */}
-      {currentView === 'home' && (
-        <Footer
-          onNavigate={navigateTo}
-          onOpenLegal={(type) => setLegalModal(type)}
+    <WebGLErrorBoundary
+      fallback={(errorReason) => (
+        <PlainFallbackView
+          reason={`3D fallback triggered (${errorReason}).`}
+          canTry3D={false}
         />
       )}
+    >
+      <div className="relative w-full h-screen min-h-[600px] overflow-hidden bg-canvas text-primary flex flex-col">
+        {guards.isPhoneViewport && !phoneNoticeDismissed && (
+          <div className="relative z-40">
+            <PhoneNoticeBanner
+              isPlainView={false}
+              onOpenPlainView={() => setUsePlainMode(true)}
+              onDismiss={() => setPhoneNoticeDismissed(true)}
+            />
+          </div>
+        )}
 
-      {/* Card Inside Detail Modal (Accessible globally from any view) */}
-      <AppDetailModal
-        app={selectedApp}
-        allApps={APPS_DATA}
-        onClose={closeAppDetail}
-        onSelectApp={openAppDetail}
-        onOpenWaitlist={handleOpenWaitlist}
-      />
+        <div className="relative flex-1 w-full h-full">
+          {/* Shared 3D Canvas Stage */}
+          <div
+            className="absolute inset-0 w-full h-full"
+            style={{
+              filter:
+                !guards.prefersReducedMotion && !guards.isSoftwareGl && blurPx > 0.05
+                  ? `blur(${blurPx.toFixed(1)}px)`
+                  : undefined,
+            }}
+          >
+            <VisionStageCanvas
+              isSoftwareGl={guards.isSoftwareGl}
+              onContextLost={(reason) => setContextLossReason(reason)}
+            >
+              <DeskScene
+                isDark={resolvedTheme === 'dark'}
+                isSoftwareGl={guards.isSoftwareGl}
+                prefersReducedMotion={guards.prefersReducedMotion}
+                stage={stage}
+                environmentId={activeEnvironment}
+                onPutOnComplete={handlePutOnComplete}
+                onTakeOffComplete={handleTakeOffComplete}
+                onOpticalEffectsChange={handleOpticalEffectsChange}
+              />
+            </VisionStageCanvas>
+          </div>
 
-      {/* Legal & Privacy Policy Modal */}
-      <LegalModal
-        type={legalModal}
-        onClose={() => setLegalModal(null)}
-      />
-    </div>
+          {/* Sculpted Simulated Glasses Rim Overlay */}
+          <GlassesFrameOverlay stage={stage} startupGlowOpacity={startupGlow} />
+
+          {/* SCENE 1 Top Bar & Desk Controls (Visible on desk, smoothly hidden inside glasses where HUD takes over) */}
+          {stage !== 'inside' && (
+            <header
+              className={`relative z-30 pointer-events-none px-6 pt-5 transition-opacity duration-300 ${
+                isTransitioning ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
+              <div className="max-w-6xl mx-auto flex items-center justify-between gap-6">
+                <div className="hud-panel pointer-events-auto px-3.5 py-2 rounded-xl flex items-center gap-3 shadow-xs">
+                  <VisionLogo />
+                </div>
+
+                <div className="hud-panel pointer-events-auto hidden md:flex items-center gap-3 px-4 py-2 rounded-xl text-xs font-mono text-secondary shadow-xs whitespace-nowrap shrink-0">
+                  <span>Stage 4 of 7</span>
+                  <span aria-hidden="true">·</span>
+                  <span>The Desk</span>
+                  <span aria-hidden="true">·</span>
+                  <StatusLabel status="Concept" />
+                </div>
+
+                <div className="hud-panel pointer-events-auto px-2.5 py-1.5 rounded-xl flex items-center gap-2.5 shadow-xs shrink-0">
+                  <ThemeToggle />
+                  <button
+                    type="button"
+                    onClick={() => setUsePlainMode(true)}
+                    className="px-3 py-1.5 rounded-lg bg-surface-subtle hover:bg-surface border border-border-subtle text-xs font-semibold text-primary transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Plain View
+                  </button>
+                </div>
+              </div>
+            </header>
+          )}
+
+          {stage === 'desk' && (
+            <div className="absolute inset-x-0 bottom-6 z-30 px-6 pointer-events-none">
+              <div className="max-w-xl mx-auto">
+                <div className="hud-panel pointer-events-auto px-5 py-3.5 rounded-2xl shadow-md flex flex-col sm:flex-row items-center justify-between gap-4 w-full">
+                  <div className="text-center sm:text-left">
+                    <div className="flex items-center justify-center sm:justify-start gap-2 text-xs font-mono text-muted">
+                      <span>{VISION_LABS_BRAND.glassesModelName}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>Move mouse to look</span>
+                    </div>
+                    <div className="text-sm font-display font-bold text-primary">
+                      {VISION_LABS_BRAND.headline}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setStage('inside')}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-secondary hover:text-primary transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Skip intro</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setStage('putting-on')}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition-colors shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Glasses className="w-4 h-4" aria-hidden="true" />
+                      <span>Put on the glasses</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SCENE 3 Floating HTML Glass HUD Inside the Glasses */}
+          {stage === 'inside' && (
+            <GlassesHud
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              activeEnvironment={activeEnvironment}
+              onSelectEnvironment={setActiveEnvironment}
+              onTakeOff={() => setStage('taking-off')}
+              onOpenPlainView={() => setUsePlainMode(true)}
+              prefersReducedMotion={guards.prefersReducedMotion}
+            />
+          )}
+        </div>
+      </div>
+    </WebGLErrorBoundary>
   );
 }
 
 export default function App() {
   return (
     <ThemeProvider>
-      <AceLabsApp />
+      <VisionLabsStageFourApp />
     </ThemeProvider>
   );
 }
