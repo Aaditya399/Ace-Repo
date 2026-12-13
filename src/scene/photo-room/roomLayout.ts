@@ -44,7 +44,6 @@ export const DESK: Record<string, Vec3[]> = {
 export const STANDEES = [
   { id: 'lamp', rect: [285, 288, 480, 520], z: 1.164, channel: [1, 0, 0] },
   { id: 'mug', rect: [515, 405, 655, 520], z: 1.153, channel: [0, 1, 0] },
-  { id: 'astronaut', rect: [830, 340, 910, 463], z: 1.547, channel: [0, 1, 0] },
   { id: 'pens', rect: [905, 345, 980, 454], z: 1.638, channel: [0, 1, 0] },
   { id: 'telescope', rect: [678, 265, 808, 450], z: 5.0, channel: [0, 0, 1] },
 ] as const;

@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PHOTO, Vec3 } from './calibration';
+import { PHOTO, Vec3, atDepth } from './calibration';
+import Astronaut from './Astronaut';
+import { ROOM_OBJECTS, RoomObject } from '../../data/roomObjects';
 import { DESK, SHELL, STANDEES, standeeCorners } from './roomLayout';
 
 /** Every surface samples the photo as if projected from the original camera. */
@@ -70,41 +72,109 @@ const Surface: React.FC<{
   );
 };
 
-const CameraRig: React.FC<{ still: boolean }> = ({ still }) => {
+/** Glides between the full photo view and a close view of one object. */
+const CameraRig: React.FC<{ still: boolean; focus: RoomObject | null }> = ({ still, focus }) => {
+  const view = useRef<number[] | null>(null);
+
   useFrame(({ camera, pointer, size }, delta) => {
     const dt = Math.min(delta, 0.05);
-    const tx = still ? 0 : pointer.x * 0.05;
-    const ty = still ? 0 : pointer.y * 0.03;
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, tx, 4, dt);
-    camera.position.y = THREE.MathUtils.damp(camera.position.y, ty, 4, dt);
-    camera.position.z = 0;
+    const aspect = size.width / size.height;
+
+    // Full view: fill the window like CSS "cover", with a small margin for head movement.
+    const scale = Math.max(size.width / PHOTO.width, size.height / PHOTO.height) * 1.03;
+    let w = size.width / scale;
+    let h = size.height / scale;
+    let cx = PHOTO.width / 2;
+    let cy = PHOTO.height / 2;
+    // [centre x, centre y, width, height, distance of that window, eye x, eye y, eye z]
+    let goal = [cx, cy, w, h, 1.3, 0, 0, 0];
+
+    if (focus) {
+      const [x0, y0, x1, y1] = focus.rect;
+      const ox = (x0 + x1) / 2;
+      const oy = (y0 + y1) / 2;
+      const wide = size.width >= 800;
+      h = THREE.MathUtils.clamp((y1 - y0) * (wide ? 2.1 : 3.2), 230, 600);
+      w = Math.max(h * aspect, (x1 - x0) * (wide ? 1.9 : 1.2));
+      h = w / aspect;
+      // Leave room for the page: on the right on wide screens, below on narrow ones.
+      cx = ox + (wide ? w * 0.2 : 0);
+      cy = oy + (wide ? 0 : h * 0.22);
+      // Never move far enough to pass the nearer objects, which would leave holes.
+      const travel = Math.min(0.22, 0.25 / focus.z);
+      const [ex, ey, ez] = atDepth(ox, oy, focus.z);
+      goal = [cx, cy, w, h, focus.z, ex * travel, ey * travel, ez * travel];
+    }
+
+    if (!view.current || still) view.current = goal;
+    else view.current = view.current.map((v, i) => THREE.MathUtils.damp(v, goal[i], 3.2, dt));
+    const [vx, vy, vw, vh, dist, ex, ey, ez] = view.current;
+
+    const sway = still ? 0 : focus ? 0.3 : 1;
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, ex + pointer.x * 0.05 * sway, 5, dt);
+    camera.position.y = THREE.MathUtils.damp(camera.position.y, ey + pointer.y * 0.03 * sway, 5, dt);
+    camera.position.z = ez;
     camera.rotation.set(0, 0, 0);
 
-    // Fill the window like CSS "cover", with a small margin for head movement.
-    const scale = Math.max(size.width / PHOTO.width, size.height / PHOTO.height) * 1.03;
-    const w = size.width / scale;
-    const h = size.height / scale;
-    const x0 = PHOTO.width / 2 - w / 2;
-    const y0 = PHOTO.height / 2 - h / 2;
-    const near = 0.1;
-    const k = near / PHOTO.focal;
-    // Keep the desk (about 1.3 away) anchored while the far room shifts behind it.
-    const sx = (-camera.position.x * near) / 1.3;
-    const sy = (-camera.position.y * near) / 1.3;
+    // Off-axis frustum: the chosen window stays put while nearer and farther things shift.
+    const near = 0.05;
+    const k = near / Math.max(dist + ez, 0.2);
+    const toX = (px: number) => (((px - PHOTO.cx) / PHOTO.focal) * dist - camera.position.x) * k;
+    const toY = (py: number) => (((PHOTO.cy - py) / PHOTO.focal) * dist - camera.position.y) * k;
     camera.projectionMatrix.makePerspective(
-      (x0 - PHOTO.cx) * k + sx,
-      (x0 + w - PHOTO.cx) * k + sx,
-      (PHOTO.cy - y0) * k + sy,
-      (PHOTO.cy - y0 - h) * k + sy,
-      near,
-      30
+      toX(vx - vw / 2), toX(vx + vw / 2), toY(vy - vh / 2), toY(vy + vh / 2), near, 30
     );
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   });
   return null;
 };
 
-export const PhotoRoom: React.FC<{ still?: boolean }> = ({ still = false }) => {
+/** Invisible click target over one object. */
+const Hotspot: React.FC<{
+  object: RoomObject;
+  onHover: (id: string | null) => void;
+  onSelect: (id: string) => void;
+}> = ({ object, onHover, onSelect }) => {
+  const geometry = useMemo(
+    () => polygon(standeeCorners(object.rect, object.z)),
+    [object]
+  );
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh
+      geometry={geometry}
+      frustumCulled={false}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover(object.id);
+      }}
+      onPointerOut={() => onHover(null)}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(object.id);
+      }}
+    >
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+    </mesh>
+  );
+};
+
+interface PhotoRoomProps {
+  still?: boolean;
+  focusId: string | null;
+  hoverId: string | null;
+  onHover: (id: string | null) => void;
+  onSelect: (id: string) => void;
+}
+
+export const PhotoRoom: React.FC<PhotoRoomProps> = ({
+  still = false,
+  focusId,
+  hoverId,
+  onHover,
+  onSelect,
+}) => {
+  const focus = ROOM_OBJECTS.find((o) => o.id === focusId) ?? null;
   const base = `${import.meta.env.BASE_URL}room/`;
   const [photo, background, mask] = useLoader(THREE.TextureLoader, [
     `${base}photo.jpg`,
@@ -123,12 +193,21 @@ export const PhotoRoom: React.FC<{ still?: boolean }> = ({ still = false }) => {
 
   return (
     <>
-      <CameraRig still={still} />
+      <CameraRig still={still} focus={focus} />
       {Object.entries({ ...SHELL, ...DESK }).map(([id, points]) => (
         <Surface key={id} points={points} map={background} mask={mask} />
       ))}
       {STANDEES.map((s) => (
         <StandeeSurface key={s.id} standee={s} map={photo} mask={mask} />
+      ))}
+      <Astronaut
+        name={ROOM_OBJECTS[0].label}
+        active={focusId === 'astronaut' || hoverId === 'astronaut'}
+        showTag={!focusId}
+        still={still}
+      />
+      {ROOM_OBJECTS.map((o) => (
+        <Hotspot key={o.id} object={o} onHover={onHover} onSelect={onSelect} />
       ))}
     </>
   );

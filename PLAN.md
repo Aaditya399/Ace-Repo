@@ -9,7 +9,7 @@
 | # | Chunk | Done when | Status |
 |---|---|---|---|
 | 1 | Room space: camera, walls, floor, ceiling, desk; upright objects as separate flat layers | First view matches the photo; moving the mouse shows depth | Done |
-| 2 | Travel: hover highlight, click near or far item, camera glides there, page opens, Esc / Back returns | Every item in the table below is reachable | Next |
+| 2 | Travel: hover highlight, click near or far item, camera glides there, page opens, Esc / Back returns | Every item in the table below is reachable | Done |
 | 3 | Glasses: 3D tortoiseshell model matching the photo, pick up, put on, existing classroom | Full loop desk → classroom → desk works in the new room | |
 | 4 | Desk models: moon lamp, mug, keyboard, mouse, phone, notebook, astronaut, pen cup | Each still looks right from the close-up camera | |
 | 5 | Room models: telescope, posters, star chart, window, shelves and books, bed | Same, for far items | |
@@ -25,7 +25,7 @@
 | Window and moon | Change environment | `ENVIRONMENT_OPTIONS` |
 | Phone | Contact | `FOUNDER_PROFILE` links |
 | Mug | About the founder | `FOUNDER_PROFILE` |
-| Astronaut | What works today | `WHAT_WORKS_TODAY` |
+| Astronaut (Aaditya Acharya) | Developer overview, waves | `FOUNDER_PROFILE`, `DEVELOPER_EXTRAS` |
 | Rocket poster | Vision | `VISION_LABS_BRAND` |
 | Star chart | Site map of all objects | New |
 | Bookshelf | Lernex | Needs your text |
@@ -34,14 +34,14 @@
 | Pen cup | Your choice | Needs your text |
 | Moon lamp | Light / dark | Existing theme toggle |
 
-All page data goes in one file (`src/data/roomObjects.ts`, chunk 2) so it can be edited without touching the 3D code.
+Clickable objects and developer details are in `src/data/roomObjects.ts` so it can be edited without touching the 3D code.
 
-## Try chunk 1
+## Try it
 
 `npm run dev`, then open `/?room=photo`. The current site is unchanged at `/`.
 
-## Known limits of chunk 1
+## Known limits
 
-- Objects are not clickable yet.
-- The lamp, mug, astronaut, pen cup and telescope are flat layers. Keyboard, glasses, notebook, phone, mouse and bed are still painted onto the surfaces.
+- The astronaut is now a simple 3D model that waves; finer detail comes in chunk 4.
+- The lamp, mug, pen cup and telescope are flat layers. Keyboard, glasses, notebook, phone, mouse and bed are still painted onto the surfaces.
 - Moving the mouse to the edges can show slight smudging behind the lamp.
